@@ -154,7 +154,7 @@ pub struct AppModel {
 /// Messages emitted by the application and its widgets.
 #[derive(Debug, Clone)]
 pub enum Message {
-    MenuSurface(cosmic::surface::Action),
+    MenuSurface(cosmic::surface::Action<Message>),
     Shortcut(shortcuts::Action),
     RefreshSidebarAccount(nav_bar::Id),
     Quit,
@@ -498,7 +498,7 @@ impl cosmic::Application for AppModel {
             );
         let navigation = widget::flex_row(vec![days.into(), months.into(), years.into()])
             .width(Length::Fill)
-            .justify_content(widget::JustifyContent::Center)
+            .justify_content(widget::JustifyContent::CENTER)
             .justify_items(Alignment::Center)
             .spacing(spacing().space_xs);
 
@@ -524,23 +524,16 @@ impl cosmic::Application for AppModel {
 
     /// Enables the COSMIC application to create a nav bar with this model.
     fn nav_model(&self) -> Option<&nav_bar::Model> {
-        self.sidebar_before_agenda.is_none().then_some(&self.nav)
+        Some(&self.nav)
     }
 
     fn nav_bar(&self) -> Option<Element<'_, cosmic::Action<Message>>> {
-        if !self.core.nav_bar_active() {
-            return None;
-        }
         self.nav_model()?;
         Some(self.sidebar_view())
     }
 
     /// Display a context drawer if the context page is requested.
     fn context_drawer<'a>(&'a self) -> Option<context_drawer::ContextDrawer<'a, Self::Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-
         let mut drawer = match self.context_page {
             ContextPage::DayAgenda => {
                 let storage = self.storage.lock().unwrap();

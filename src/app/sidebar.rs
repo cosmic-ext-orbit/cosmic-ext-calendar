@@ -209,7 +209,7 @@ impl AppModel {
             )
             .on_close(|id| cosmic::Action::App(Message::RefreshSidebarAccount(id)))
             .window_id_maybe(self.core.main_window_id())
-            .on_surface_action(|action| cosmic::Action::App(Message::MenuSurface(action)))
+            .on_surface_action(|action| cosmic::Action::App(Message::MenuSurface(action.flatten())))
             .button_height(ROW_HEIGHT)
             .button_padding([left_padding, row_spacing, left_padding, row_spacing])
             .button_spacing(row_spacing)

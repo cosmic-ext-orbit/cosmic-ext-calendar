@@ -433,14 +433,12 @@ pub fn view<'a>(
         details = details.add(widget::text::caption(fl!("online-location-unavailable")));
     }
     let details = details.add(
-        widget::text_editor(notes)
+        widget::text_editor::text_editor(notes)
             .placeholder(fl!("event-notes"))
             .on_action(|value| Message::Event(EventMessage::EventEditorNotesChanged(value)))
             .height(88)
             .padding(spacing().space_xxs)
-            .class(cosmic::theme::iced::TextEditor::Custom(Box::new(
-                text_input_editor_style,
-            ))),
+            .style(text_input_editor_style),
     );
 
     let mut options = widget::settings::section().add(
