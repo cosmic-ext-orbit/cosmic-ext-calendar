@@ -7,4 +7,5 @@ Exec=cosmic-ext-calendar %F
 Terminal=false
 StartupNotify=true
 Categories=Office;Calendar;
+MimeType=text/calendar;
 Keywords=Calendar;Events;Schedule;COSMIC;
