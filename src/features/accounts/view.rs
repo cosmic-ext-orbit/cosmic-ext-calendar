@@ -112,6 +112,8 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
             .spacing(cosmic::theme::spacing().space_m)
             .push(accounts::ui::store_reset_notice(
                 accounts::ui::StoreResetLabels {
+                    title: fl!("accounts-store-reset-title").into(),
+                    dismiss: fl!("accounts-store-reset-dismiss").into(),
                     message: fl!("accounts-store-reset-message").into(),
                     action: fl!("accounts-store-reset-action").into(),
                 },

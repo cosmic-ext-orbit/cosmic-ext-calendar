@@ -149,6 +149,7 @@ pub struct AppModel {
     account_adding: bool,
     account_form: Option<accounts_feature::AccountForm>,
     accounts_store_unreadable: bool,
+    accounts_store_dialog: bool,
 }
 
 /// Messages emitted by the application and its widgets.
@@ -282,6 +283,7 @@ impl cosmic::Application for AppModel {
             account_adding: false,
             account_form: None,
             accounts_store_unreadable: false,
+            accounts_store_dialog: false,
         };
 
         let mut tasks = Vec::new();
@@ -557,6 +559,9 @@ impl cosmic::Application for AppModel {
 
     /// Displays calendar creation, calendar deletion confirmation, or the event editor.
     fn dialog<'a>(&'a self) -> Option<Element<'a, Self::Message>> {
+        if let Some(dialog) = self.accounts_store_dialog() {
+            return Some(dialog);
+        }
         if let Some((_, name)) = &self.calendar_to_archive {
             return Some(
                 widget::dialog::dialog()
@@ -1318,6 +1323,21 @@ impl AppModel {
 
     pub(crate) fn account_auth(&self) -> Option<&accounts_feature::AuthRequest> {
         self.account_auth.as_ref()
+    }
+
+    pub(crate) fn accounts_store_dialog(&self) -> Option<Element<'_, Message>> {
+        self.accounts_store_dialog.then(|| {
+            accounts::ui::store_reset_dialog(
+                accounts::ui::StoreResetLabels {
+                    title: fl!("accounts-store-reset-title").into(),
+                    message: fl!("accounts-store-reset-message").into(),
+                    action: fl!("accounts-store-reset-action").into(),
+                    dismiss: fl!("accounts-store-reset-dismiss").into(),
+                },
+                Message::Accounts(AccountsAction::ResetStore),
+                Message::Accounts(AccountsAction::DismissStoreDialog),
+            )
+        })
     }
 
     pub(crate) fn accounts_store_unreadable(&self) -> bool {

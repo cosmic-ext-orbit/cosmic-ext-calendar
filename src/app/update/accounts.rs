@@ -35,14 +35,16 @@ impl AppModel {
                 let alert = match result {
                     Ok(discovery) => {
                         self.accounts_store_unreadable = false;
+                        self.accounts_store_dialog = false;
                         self.accounts = discovery.accounts;
                         self.watched_account_ids = discovery.watched_ids;
                         None
                     }
                     Err(error) => {
                         self.accounts.clear();
-                        self.accounts_store_unreadable =
-                            matches!(error, accounts_feature::Error::StoreUnreadable);
+                        let unreadable = matches!(error, accounts_feature::Error::StoreUnreadable);
+                        self.accounts_store_dialog |= unreadable && !self.accounts_store_unreadable;
+                        self.accounts_store_unreadable = unreadable;
                         Some(error.text())
                     }
                 };
@@ -140,7 +142,12 @@ impl AppModel {
                 }
                 Err(error) => return self.toast(error),
             },
+            AccountsAction::DismissStoreDialog => {
+                self.accounts_store_dialog = false;
+                return Task::none();
+            }
             AccountsAction::ResetStore => {
+                self.accounts_store_dialog = false;
                 return Task::perform(accounts_feature::reset_store(), |result| {
                     cosmic::action::app(Message::Accounts(AccountsAction::StoreReset(
                         result.map_err(|error| error.text()),

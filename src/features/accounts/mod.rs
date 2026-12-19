@@ -174,6 +174,7 @@ pub enum AccountsAction {
     Remove(Uuid),
     Removed(Result<Uuid, String>),
     ResetStore,
+    DismissStoreDialog,
     StoreReset(Result<(), String>),
     AddCalDav(AccountForm),
     FormFieldChanged(FormField, String),
