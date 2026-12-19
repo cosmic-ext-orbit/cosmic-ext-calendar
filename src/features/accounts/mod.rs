@@ -70,6 +70,7 @@ impl Account {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     StorageUnavailable,
+    StoreUnreadable,
     Configuration(String),
     Authentication(String),
     NeedsReauth,
@@ -89,7 +90,7 @@ impl From<AccountsError> for Error {
         let description = error.to_string();
         match error {
             AccountsError::StorageUnavailable(_) => Self::StorageUnavailable,
-            AccountsError::StorageCorrupt(message) => Self::Storage(message),
+            AccountsError::StorageCorrupt(_) => Self::StoreUnreadable,
             AccountsError::InvalidClientConfig(message) => Self::Configuration(message),
             AccountsError::MissingClientConfig(provider, service) => {
                 Self::Configuration(format!("no client configuration for {provider:?}/{service}"))
@@ -117,6 +118,7 @@ impl Error {
     pub fn text(&self) -> String {
         match self {
             Self::StorageUnavailable => fl!("accounts-error-unavailable"),
+            Self::StoreUnreadable => fl!("accounts-error-store-unreadable"),
             Self::NeedsReauth => fl!("accounts-error-needs-reauth"),
             Self::ServerAccessDenied => fl!("accounts-error-server-denied"),
             Self::GoogleAccessDenied => fl!("accounts-error-google-denied"),
@@ -171,6 +173,8 @@ pub enum AccountsAction {
     Reconnect(Uuid),
     Remove(Uuid),
     Removed(Result<Uuid, String>),
+    ResetStore,
+    StoreReset(Result<(), String>),
     AddCalDav(AccountForm),
     FormFieldChanged(FormField, String),
     SubmitCalDav,
@@ -258,6 +262,10 @@ pub fn cancel(state: &str) {
             manager.cancel_auth(&state).await;
         });
     }
+}
+
+pub async fn reset_store() -> Result<(), Error> {
+    accounts::store::reset(&Config::new(APP_ID)).map_err(Error::from)
 }
 
 pub async fn remove(id: Uuid) -> Result<Uuid, Error> {

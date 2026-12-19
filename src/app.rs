@@ -148,6 +148,7 @@ pub struct AppModel {
     account_auth: Option<accounts_feature::AuthRequest>,
     account_adding: bool,
     account_form: Option<accounts_feature::AccountForm>,
+    accounts_store_unreadable: bool,
 }
 
 /// Messages emitted by the application and its widgets.
@@ -280,6 +281,7 @@ impl cosmic::Application for AppModel {
             account_auth: None,
             account_adding: false,
             account_form: None,
+            accounts_store_unreadable: false,
         };
 
         let mut tasks = Vec::new();
@@ -1316,6 +1318,10 @@ impl AppModel {
 
     pub(crate) fn account_auth(&self) -> Option<&accounts_feature::AuthRequest> {
         self.account_auth.as_ref()
+    }
+
+    pub(crate) fn accounts_store_unreadable(&self) -> bool {
+        self.accounts_store_unreadable
     }
 
     pub(crate) fn account_adding(&self) -> bool {

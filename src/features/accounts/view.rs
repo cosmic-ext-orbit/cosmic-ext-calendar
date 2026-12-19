@@ -86,7 +86,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
         on_cancel: &cancel_form,
     });
 
-    accounts::ui::view(AccountsView {
+    let panel = accounts::ui::view(AccountsView {
         service: Service::Calendar,
         accounts: rows,
         pending: app.account_auth(),
@@ -105,7 +105,23 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
         on_reconnect: &reconnect,
         on_toggle: &set_locally_enabled,
         on_sync: None,
-    })
+    });
+
+    if app.accounts_store_unreadable() {
+        cosmic::widget::column::with_capacity(2)
+            .spacing(cosmic::theme::spacing().space_m)
+            .push(accounts::ui::store_reset_notice(
+                accounts::ui::StoreResetLabels {
+                    message: fl!("accounts-store-reset-message").into(),
+                    action: fl!("accounts-store-reset-action").into(),
+                },
+                Message::Accounts(AccountsAction::ResetStore),
+            ))
+            .push(panel)
+            .into()
+    } else {
+        panel
+    }
 }
 
 fn account_status(app: &AppModel, id: uuid::Uuid) -> Option<AccountStatus<'static>> {

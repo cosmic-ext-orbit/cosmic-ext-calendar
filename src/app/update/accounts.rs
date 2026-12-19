@@ -34,12 +34,15 @@ impl AppModel {
                 self.accounts_checked = true;
                 let alert = match result {
                     Ok(discovery) => {
+                        self.accounts_store_unreadable = false;
                         self.accounts = discovery.accounts;
                         self.watched_account_ids = discovery.watched_ids;
                         None
                     }
                     Err(error) => {
                         self.accounts.clear();
+                        self.accounts_store_unreadable =
+                            matches!(error, accounts_feature::Error::StoreUnreadable);
                         Some(error.text())
                     }
                 };
@@ -134,6 +137,23 @@ impl AppModel {
                     self.account_sync.remove(&id);
                     self.refresh_active_accounts();
                     return rediscover();
+                }
+                Err(error) => return self.toast(error),
+            },
+            AccountsAction::ResetStore => {
+                return Task::perform(accounts_feature::reset_store(), |result| {
+                    cosmic::action::app(Message::Accounts(AccountsAction::StoreReset(
+                        result.map_err(|error| error.text()),
+                    )))
+                });
+            }
+            AccountsAction::StoreReset(result) => match result {
+                Ok(()) => {
+                    self.accounts_store_unreadable = false;
+                    return Task::batch([
+                        rediscover(),
+                        self.toast(fl!("accounts-store-reset-success")),
+                    ]);
                 }
                 Err(error) => return self.toast(error),
             },
