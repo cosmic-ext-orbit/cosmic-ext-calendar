@@ -14,7 +14,7 @@ use crate::{
     fl,
 };
 
-use super::{AccountsAction, SyncStatus};
+use super::{AccountForm, AccountsAction, SyncStatus};
 
 /// Accounts page rendered inside Calendar's dedicated context drawer.
 pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
@@ -67,7 +67,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
 
     let form = app.account_form().map(|form| AccountsForm {
         state: FormState {
-            provider: Provider::CustomCalDav,
+            provider: form.provider,
             service: Service::Calendar,
             url: &form.url,
             email: "",
@@ -156,6 +156,7 @@ fn account_status(app: &AppModel, id: uuid::Uuid) -> Option<AccountStatus<'stati
 fn managed_provider(provider: &str) -> Provider {
     match provider {
         "microsoft" => Provider::Microsoft,
+        "nextcloud" => Provider::Nextcloud,
         "custom-caldav" => Provider::CustomCalDav,
         _ => Provider::Google,
     }
@@ -186,7 +187,9 @@ fn open_browser() -> Message {
 
 fn add_provider(provider: Provider) -> Message {
     let action = match provider {
-        Provider::CustomCalDav => AccountsAction::AddCalDav(Default::default()),
+        Provider::CustomCalDav | Provider::Nextcloud => {
+            AccountsAction::AddForm(AccountForm::new(provider))
+        }
         provider => AccountsAction::AddProvider(provider),
     };
     Message::Accounts(action)
@@ -213,7 +216,7 @@ fn change_form(field: accounts::ui::FormField, value: String) -> Message {
 }
 
 fn submit_form() -> Message {
-    Message::Accounts(AccountsAction::SubmitCalDav)
+    Message::Accounts(AccountsAction::SubmitForm)
 }
 
 fn cancel_form() -> Message {
