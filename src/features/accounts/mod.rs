@@ -7,8 +7,8 @@ pub mod view;
 
 pub use accounts::ui::FormField;
 use accounts::{
-    Account as ManagedAccount, Accounts, CalDavSettings, ClientConfig, Config, Endpoint, Error as AccountsError,
-    Provider, SecretString, Service,
+    Account as ManagedAccount, Accounts, AuthOptions, CalDavSettings, ClientConfig, Config,
+    Endpoint, Error as AccountsError, Provider, SecretString, Service,
 };
 use tokio::sync::OnceCell;
 use uuid::Uuid;
@@ -41,6 +41,7 @@ impl Account {
         match self.provider.as_str() {
             "google" => "Google",
             "microsoft" => "Microsoft",
+            "nextcloud" => "Nextcloud",
             "custom-caldav" => "CalDAV",
             provider => provider,
         }
@@ -48,14 +49,15 @@ impl Account {
 
     fn from_managed(account: &ManagedAccount) -> Self {
         let server = match &account.endpoint {
-            Endpoint::CalDav(settings) => reqwest::Url::parse(&settings.url)
+            Endpoint::CalDav(settings) => reqwest::Url::parse(&settings.url).ok().and_then(|url| {
+                url.host_str().map(|host| {
+                    url.port()
+                        .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"))
+                })
+            }),
+            Endpoint::Nextcloud(settings) => reqwest::Url::parse(&settings.server_url)
                 .ok()
-                .and_then(|url| {
-                    url.host_str().map(|host| {
-                        url.port()
-                            .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"))
-                    })
-                }),
+                .and_then(|url| url.host_str().map(str::to_owned)),
             _ => None,
         };
         Self {
@@ -92,9 +94,9 @@ impl From<AccountsError> for Error {
             AccountsError::StorageUnavailable(_) => Self::StorageUnavailable,
             AccountsError::StorageCorrupt(_) => Self::StoreUnreadable,
             AccountsError::InvalidClientConfig(message) => Self::Configuration(message),
-            AccountsError::MissingClientConfig(provider, service) => {
-                Self::Configuration(format!("no client configuration for {provider:?}/{service}"))
-            }
+            AccountsError::MissingClientConfig(provider, service) => Self::Configuration(format!(
+                "no client configuration for {provider:?}/{service}"
+            )),
             AccountsError::AuthenticationFailed(message) => Self::Authentication(message),
             AccountsError::InvalidState | AccountsError::CallbackTimeout => {
                 Self::Authentication(description)
@@ -176,18 +178,30 @@ pub enum AccountsAction {
     ResetStore,
     DismissStoreDialog,
     StoreReset(Result<(), String>),
-    AddCalDav(AccountForm),
+    AddForm(AccountForm),
     FormFieldChanged(FormField, String),
-    SubmitCalDav,
+    SubmitForm,
     CancelForm,
     ActionFailed(String),
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct AccountForm {
+    pub provider: Provider,
     pub url: String,
     pub username: String,
     pub password: String,
+}
+
+impl AccountForm {
+    pub fn new(provider: Provider) -> Self {
+        Self {
+            provider,
+            url: String::new(),
+            username: String::new(),
+            password: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -220,7 +234,8 @@ pub async fn manager() -> Result<&'static Accounts, Error> {
                     },
                 )
                 .with_client_from_env(Provider::Google, Service::Calendar)
-                .with_client_from_env(Provider::Microsoft, Service::Calendar);
+                .with_client_from_env(Provider::Microsoft, Service::Calendar)
+                .with_client_from_env(Provider::Nextcloud, Service::Calendar);
             Accounts::new(config).await
         })
         .await
@@ -238,8 +253,11 @@ pub async fn discover() -> Result<Discovery, Error> {
     })
 }
 
-pub async fn begin_provider(provider: Provider) -> Result<AuthRequest, Error> {
-    accounts::ui::begin_sign_in(manager().await?, provider, Service::Calendar)
+pub async fn begin_provider(
+    provider: Provider,
+    options: AuthOptions,
+) -> Result<AuthRequest, Error> {
+    accounts::ui::begin_sign_in(manager().await?, provider, Service::Calendar, options)
         .await
         .map_err(Error::from)
 }

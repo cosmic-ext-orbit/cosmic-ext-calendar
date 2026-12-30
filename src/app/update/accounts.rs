@@ -65,11 +65,14 @@ impl AppModel {
                 return Task::none();
             }
             AccountsAction::AddProvider(provider) => {
-                return Task::perform(accounts_feature::begin_provider(provider), |result| {
-                    cosmic::action::app(Message::Accounts(AccountsAction::AuthStarted(
-                        result.map_err(|error| error.text()),
-                    )))
-                });
+                return Task::perform(
+                    accounts_feature::begin_provider(provider, Default::default()),
+                    |result| {
+                        cosmic::action::app(Message::Accounts(AccountsAction::AuthStarted(
+                            result.map_err(|error| error.text()),
+                        )))
+                    },
+                );
             }
             AccountsAction::OpenBrowser => {
                 if let Some(request) = self.account_auth.clone() {
@@ -83,6 +86,7 @@ impl AppModel {
                 Ok(request) => {
                     self.account_auth = Some(request.clone());
                     self.account_adding = false;
+                    self.account_form = None;
                     let completion = request.clone();
                     let mut tasks = vec![Task::perform(
                         accounts_feature::complete(completion),
@@ -164,7 +168,7 @@ impl AppModel {
                 }
                 Err(error) => return self.toast(error),
             },
-            AccountsAction::AddCalDav(form) => {
+            AccountsAction::AddForm(form) => {
                 self.account_form = Some(form);
                 self.account_adding = false;
             }
@@ -178,8 +182,19 @@ impl AppModel {
                     }
                 }
             }
-            AccountsAction::SubmitCalDav => {
+            AccountsAction::SubmitForm => {
                 if let Some(form) = self.account_form.clone() {
+                    if form.provider == accounts::Provider::Nextcloud {
+                        let options = accounts::AuthOptions::server(form.url);
+                        return Task::perform(
+                            accounts_feature::begin_provider(form.provider, options),
+                            |result| {
+                                cosmic::action::app(Message::Accounts(AccountsAction::AuthStarted(
+                                    result.map_err(|error| error.text()),
+                                )))
+                            },
+                        );
+                    }
                     return Task::perform(accounts_feature::add_caldav(form), |result| {
                         cosmic::action::app(Message::Accounts(AccountsAction::AuthCompleted(
                             result.map_err(|error| error.text()),
